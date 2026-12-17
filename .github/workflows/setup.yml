@@ -3,16 +3,17 @@ on: [workflow_dispatch]
 jobs:
   try:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - name: probe + install launchpad
         run: |
-          set -x
+          t() { local secs=$1; shift; ( "$@" ) & local p=$!; ( sleep $secs; kill -9 $p 2>/dev/null ) & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; echo "rc=$rc :: $*"; }
           csrutil status || true
           sudo csrutil allow-research-guests enable 2>&1 || true
           csrutil status || true
           sudo nvram boot-args 2>&1 || true
           sysctl -n kern.hv_vmm_present 2>&1 || true
+          launchctl managername 2>&1 || true
           mkdir -p /tmp/vp && cd /tmp/vp
           curl -fsSL -o lp.zip https://github.com/Lakr233/vphone-cli/releases/download/2.21.0/vphone-launchpad-2.21.0.zip
           unzip -q lp.zip -d lp
@@ -24,5 +25,8 @@ jobs:
           mkdir -p ~/.local/bin
           ln -sf /Applications/vphone-launchpad.app/Contents/MacOS/vphone-launchpad-cli ~/.local/bin/vphone-launchpad-cli
           export PATH="$HOME/.local/bin:$PATH"
-          vphone-launchpad-cli help 2>&1 | head -40 || true
-          vphone-launchpad-cli status 2>&1 || true
+          t 15 vphone-launchpad-cli help 2>&1 | head -50
+          ls -la ~/Library/Application\ Support/vphone-launchpad 2>&1 || true
+          ps aux | grep -i launchpad | grep -v grep | head -5 || true
+          t 20 vphone-launchpad-cli status 2>&1 || true
+          ps aux | grep -i vphone | grep -v grep | head -5 || true
