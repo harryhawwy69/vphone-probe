@@ -1,0 +1,28 @@
+name: setup
+on: [workflow_dispatch]
+jobs:
+  try:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: probe + install launchpad
+        run: |
+          set -x
+          csrutil status || true
+          sudo csrutil allow-research-guests enable 2>&1 || true
+          csrutil status || true
+          sudo nvram boot-args 2>&1 || true
+          sysctl -n kern.hv_vmm_present 2>&1 || true
+          mkdir -p /tmp/vp && cd /tmp/vp
+          curl -fsSL -o lp.zip https://github.com/Lakr233/vphone-cli/releases/download/2.21.0/vphone-launchpad-2.21.0.zip
+          unzip -q lp.zip -d lp
+          find lp -maxdepth 3 | head -20
+          APP=$(find lp -maxdepth 2 -name 'vphone-launchpad.app' | head -1)
+          echo "APP=$APP"
+          rm -rf /Applications/vphone-launchpad.app
+          cp -R "$APP" /Applications/
+          mkdir -p ~/.local/bin
+          ln -sf /Applications/vphone-launchpad.app/Contents/MacOS/vphone-launchpad-cli ~/.local/bin/vphone-launchpad-cli
+          export PATH="$HOME/.local/bin:$PATH"
+          vphone-launchpad-cli help 2>&1 | head -40 || true
+          vphone-launchpad-cli status 2>&1 || true
