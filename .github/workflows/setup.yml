@@ -7,26 +7,26 @@ jobs:
     steps:
       - name: probe + install launchpad
         run: |
-          t() { local secs=$1; shift; ( "$@" ) & local p=$!; ( sleep $secs; kill -9 $p 2>/dev/null ) & local k=$!; wait $p; local rc=$?; kill $k 2>/dev/null; echo "rc=$rc :: $*"; }
-          csrutil status || true
-          sudo csrutil allow-research-guests enable 2>&1 || true
-          csrutil status || true
-          sudo nvram boot-args 2>&1 || true
-          sysctl -n kern.hv_vmm_present 2>&1 || true
-          launchctl managername 2>&1 || true
+          set +e
+          t() { local secs=$1; local out=$2; shift 2; "$@" > "$out" 2>&1 & local p=$!; sleep "$secs"; kill -9 $p 2>/dev/null; wait $p 2>/dev/null; echo "rc=$? :: $*"; cat "$out"; }
+          csrutil status
+          sudo nvram boot-args 2>&1
+          sysctl -n kern.hv_vmm_present 2>&1
+          sysctl -n kern.hv_support 2>&1
+          launchctl managername 2>&1
           mkdir -p /tmp/vp && cd /tmp/vp
           curl -fsSL -o lp.zip https://github.com/Lakr233/vphone-cli/releases/download/2.21.0/vphone-launchpad-2.21.0.zip
-          unzip -q lp.zip -d lp
-          find lp -maxdepth 3 | head -20
-          APP=$(find lp -maxdepth 2 -name 'vphone-launchpad.app' | head -1)
-          echo "APP=$APP"
+          unzip -q -o lp.zip -d lp
+          APP=lp/vphone-launchpad.app
           rm -rf /Applications/vphone-launchpad.app
           cp -R "$APP" /Applications/
           mkdir -p ~/.local/bin
           ln -sf /Applications/vphone-launchpad.app/Contents/MacOS/vphone-launchpad-cli ~/.local/bin/vphone-launchpad-cli
           export PATH="$HOME/.local/bin:$PATH"
-          t 15 vphone-launchpad-cli help 2>&1 | head -50
-          ls -la ~/Library/Application\ Support/vphone-launchpad 2>&1 || true
-          ps aux | grep -i launchpad | grep -v grep | head -5 || true
-          t 20 vphone-launchpad-cli status 2>&1 || true
-          ps aux | grep -i vphone | grep -v grep | head -5 || true
+          echo "=== HELP ==="
+          t 10 /tmp/vp/help.txt vphone-launchpad-cli help
+          echo "=== STATUS ==="
+          t 15 /tmp/vp/st.txt vphone-launchpad-cli status
+          echo "=== PS ==="
+          ps aux | grep -i vphone | grep -v grep | head -5
+          pkill -9 -f vphone-launchpad 2>/dev/null
