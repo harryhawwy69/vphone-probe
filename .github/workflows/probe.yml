@@ -1,0 +1,17 @@
+name: probe
+on: [push, workflow_dispatch]
+jobs:
+  probe:
+    runs-on: macos-15
+    steps:
+      - run: |
+          uname -a
+          sw_vers
+          sysctl -n machdep.cpu.brand_string || true
+          sysctl -n kern.hv_support || true
+          sysctl -n hw.memsize || true
+          csrutil status || true
+          df -h / /System/Volumes/Data
+          id
+          sudo -n true && echo SUDO_OK || echo SUDO_NO
+          ls /Applications
